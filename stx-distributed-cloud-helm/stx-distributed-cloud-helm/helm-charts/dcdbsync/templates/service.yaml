@@ -1,0 +1,29 @@
+{{/*
+#
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+*/}}
+
+{{- if .Values.manifests.service_dcdbsync }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ tuple "dcorch-dbsync" "internal" . | include "helm-toolkit.endpoints.hostname_short_endpoint_lookup" }}
+spec:
+  type: {{ if .Values.network.dcdbsync_api.node_port.enabled }}NodePort{{ else }}ClusterIP{{ end }}
+  ports:
+    - name: dcdbsync-api
+      port: {{ .Values.network.dcdbsync_api.port }}
+      targetPort: {{ .Values.network.dcdbsync_api.port }}
+      {{- if .Values.network.dcdbsync_api.node_port.enabled }}
+      nodePort: {{ .Values.network.dcdbsync_api.node_port.port }}
+      {{- end }}
+  selector:
+{{ tuple . "dcdbsync" "dcdbsync-api" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 4 }}
+  {{ if .Values.network.dcdbsync_api.external_policy_local }}
+  externalTrafficPolicy: Local
+  {{ end }}
+{{- end }}

@@ -1,0 +1,114 @@
+{{/*
+#
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+*/}}
+
+{{- define "DCDBSyncApiLivenessProbeTemplate" }}
+tcpSocket:
+  port: {{ tuple "dcorch_dbsync" "internal" "api" . | include "helm-toolkit.endpoints.endpoint_port_lookup" }}
+{{- end }}
+
+{{- if .Values.manifests.dcdbsync_api_deployment }}
+{{- $envAll := . }}
+
+{{- $mounts_dcdbsync_api := .Values.pod.mounts.api.dcdbsync }}
+{{- $mounts_dcdbsync_api_init := .Values.pod.mounts.api.init_container }}
+
+{{- $serviceAccountName := "dcdbsync-api" }}
+{{ tuple $envAll "api" $serviceAccountName | include "helm-toolkit.snippets.kubernetes_pod_rbac_serviceaccount" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dcdbsync-api
+  labels:
+{{ tuple $envAll "dcdbsync" "dcdbsync-api" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 4 }}
+spec:
+  {{- if not .Values.pod.autoscaling.enabled }}
+  replicas: {{ .Values.pod.replicas.dcdbsync_api }}
+  {{- end }}
+  selector:
+    matchLabels:
+{{ tuple $envAll "dcdbsync" "dcdbsync-api" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 6 }}
+{{ tuple $envAll | include "helm-toolkit.snippets.kubernetes_upgrades_deployment" | indent 2 }}
+  template:
+    metadata:
+      {{- with .Values.pod.annotations.dcdbsync_api }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+{{ tuple $envAll "dcdbsync" "dcdbsync-api" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 8 }}
+    spec:
+      serviceAccountName: {{ $serviceAccountName }}
+      initContainers:
+{{ tuple $envAll "api" $mounts_dcdbsync_api_init | include "helm-toolkit.snippets.kubernetes_entrypoint_init_container" | indent 8 }}
+      containers:
+        - name: dcdbsync-api
+{{ tuple $envAll $envAll.Values.pod.resources.dcdbsync_api | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+          env:
+            - name: REQUESTS_CA_BUNDLE
+              value: /etc/ssl/certs/ca-certificates.crt
+          volumeMounts:
+            - name: dcdbsync-bin
+              mountPath: /tmp/dcdbsync-api.sh
+              subPath: dcdbsync-api.sh
+              readOnly: true
+            - name: dcdbsync-etc
+              mountPath: /etc/dcdbsync/dcdbsync.conf
+              subPath: dcdbsync.conf
+              readOnly: true
+{{- if .Values.ca_certificates.root_ca }}
+            - name: root-ca
+              mountPath: /usr/local/share/ca-certificates/root-ca.crt
+              subPath: ca.crt
+              readOnly: true
+{{- end }}
+{{ if $mounts_dcdbsync_api.volumeMounts }}{{ toYaml $mounts_dcdbsync_api.volumeMounts | indent 12 }}{{ end }}
+{{- dict "enabled" .Values.manifests.certificates "name" .Values.secrets.tls.dcdbsync.api.public | include "helm-toolkit.snippets.tls_volume_mount" | indent 12 }}
+{{ dict "envAll" . "component" "api" "container" "default" "type" "liveness" "probeTemplate" (include "DCDBSyncApiLivenessProbeTemplate" . | fromYaml) | include "helm-toolkit.snippets.kubernetes_probe" | indent 10 }}
+          command:
+            - /tmp/dcdbsync-api.sh
+          image: "{{ .Values.images.tags.dcdbsync }}"
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ tuple "dcorch_dbsync" "internal" "api" . | include "helm-toolkit.endpoints.endpoint_port_lookup" }}
+              protocol: TCP
+{{ tuple $envAll "dcdbsync" | include "helm-toolkit.snippets.kubernetes_image_pull_secrets" | indent 6 }}
+{{ if $envAll.Values.pod.tolerations.dcdbsync.enabled }}
+{{ tuple $envAll "dcdbsync" | include "helm-toolkit.snippets.kubernetes_tolerations" | indent 6 }}
+{{ end }}
+      affinity:
+        {{ tuple $envAll "dcdbsync" "api" | include "helm-toolkit.snippets.kubernetes_pod_anti_affinity" | indent 8 }}
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            {{- range $key := .Values.labels.dcdbsync.node_affinity_keys }}
+            - matchExpressions:
+              - key: {{ $key }}
+                operator: In
+                values:
+                - enabled
+            {{- end }}
+      volumes:
+        - name: dcdbsync-etc
+          secret:
+            secretName: dcdbsync-etc
+            defaultMode: 0644
+        - name: dcdbsync-bin
+          configMap:
+            name: dcdbsync-bin
+            defaultMode: 0755
+{{- if .Values.ca_certificates.root_ca }}
+        - name: root-ca
+          secret:
+            secretName: {{ .Values.ca_certificates.root_ca }}
+            defaultMode: 0644
+{{- end }}
+{{ if $mounts_dcdbsync_api.volumes }}{{ toYaml $mounts_dcdbsync_api.volumes | indent 8 }}{{ end }}
+{{- dict "enabled" .Values.manifests.certificates "name" .Values.secrets.tls.dcdbsync.api.public | include "helm-toolkit.snippets.tls_volume" | indent 8 }}
+{{- end }}

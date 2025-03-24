@@ -1,0 +1,68 @@
+{{/*
+#
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+*/}}
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dcdbsync-nginx-proxy-conf
+data:
+  nginx.conf: |
+    events {}
+
+    http {
+      server {
+        listen 0.0.0.0:8219;
+        location / {
+          proxy_pass http://dcdbsync-api.distributed-cloud.svc.cluster.local:8219;
+        }
+      }
+    }
+
+{{- $envAll := . }}
+{{- $mounts_dcdbsync_nginx_proxy_init := .Values.pod.mounts.nginx_proxy.init_container }}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dcdbsync.fullname" . }}-nginx-proxy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dcdbsync.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "dcdbsync.name" . }}-nginx-proxy
+  template:
+    metadata:
+      labels:
+        app: {{ include "dcdbsync.name" . }}-nginx-proxy
+        {{- include "dcdbsync.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: dcdbsync-nginx-proxy
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        {{ .Values.nginx_proxy.node_selector_key }}: {{ .Values.nginx_proxy.node_selector_value }}
+      initContainers:
+{{ tuple $envAll "nginx_proxy" $mounts_dcdbsync_nginx_proxy_init | include "helm-toolkit.snippets.kubernetes_entrypoint_init_container" | indent 8 }}
+      containers:
+        - name: nginx
+          image: {{ .Values.nginx_proxy.image }}
+          ports:
+            - containerPort: {{ .Values.nginx_proxy.port }}
+              hostPort: {{ .Values.nginx_proxy.port }}
+          volumeMounts:
+            - name: nginx-conf
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+      volumes:
+        - name: nginx-conf
+          configMap:
+            name: {{ include "dcdbsync.fullname" . }}-nginx-proxy-conf
