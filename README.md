@@ -150,6 +150,10 @@ conf:
     keystone_authtoken:
       auth_version: v3
       auth_type: password
+  ansible:
+    defaults:
+      remote_tmp: /tmp/.ansible-${USER}/tmp
+      log_path: ~/ansible.log
 dependencies:
   static:
     api:

@@ -44,6 +44,10 @@ spec:
       containers:
         - name: dcmanager
 {{ tuple $envAll $envAll.Values.pod.resources.state | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+          # NOTE(nicodemos): The state container is privileged to allow it to run
+          # /bin/mount command
+          securityContext:
+            privileged: true
           envFrom:
             - secretRef:
                 name: dcmanager-keystone-admin

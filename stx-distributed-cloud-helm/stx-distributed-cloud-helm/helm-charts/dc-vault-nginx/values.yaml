@@ -64,3 +64,12 @@ volume:
     path: /opt/platform
     size: 15Gi
     volumeName: platform-pv
+  feed:
+    name: feed-volume
+    enabled: true
+    accessModes:
+      - ReadWriteMany
+    claimName: feed-pvc
+    path: /var/www/pages/feed/
+    size: 10Gi
+    volumeName: feed-pv

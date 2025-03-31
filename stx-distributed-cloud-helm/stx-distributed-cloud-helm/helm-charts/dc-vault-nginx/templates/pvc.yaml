@@ -44,7 +44,6 @@ spec:
     type: DirectoryOrCreate
   persistentVolumeReclaimPolicy: Retain
   storageClassName: manual
-
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -59,4 +58,36 @@ spec:
       storage: {{ .Values.volume.platform.size }}
   volumeName: {{ .Values.volume.platform.volumeName }}
   storageClassName: manual
+{{- end }}
+
+{{- if .Values.volume.feed.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Values.volume.feed.volumeName }}
+spec:
+  capacity:
+    storage: {{ .Values.volume.feed.size }}
+  accessModes:
+    - {{ .Values.volume.feed.accessModes | join ", " }}
+  hostPath:
+    path: {{ .Values.volume.feed.path }}
+    type: DirectoryOrCreate
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.volume.feed.claimName }}
+  namespace: {{ .Values.namespace }}
+spec:
+  accessModes:
+    - {{ .Values.volume.feed.accessModes | join ", " }}
+  resources:
+    requests:
+      storage: {{ .Values.volume.feed.size }}
+  volumeName: {{ .Values.volume.feed.volumeName }}
+  storageClassName: nfs
 {{- end }}

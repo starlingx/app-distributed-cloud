@@ -79,6 +79,12 @@ volume:
       - ReadWriteMany
     class_name: cephfs
     size: 10Gi
+  feed:
+    enabled: true
+    accessModes:
+      - ReadWriteMany
+    class_name: nfs
+    size: 10Gi
 
 conf:
   dcmanager:
@@ -123,6 +129,8 @@ conf:
       base_path: /opt/dc-vault
     backup:
       base_path: /opt/dc-vault/backups
+    feed:
+      base_path: /var/www/pages/feed/
     deploy:
       version: 25.09
       base_path: /opt/dc-vault/deploy/
@@ -178,7 +186,15 @@ conf:
       format: "%(message)s"
   ansible:
     defaults:
+      host_key_checking: False
+      stdout_callback: yaml
+      callback_whitelist: profile_tasks
+      timeout: 60
+      retry_files_enabled: False
       interpreter_python: auto_silent
+    ssh_connection:
+      pipelining: False
+      retries: 10
 
 dependencies:
   static:
@@ -217,6 +233,7 @@ manifests:
   service_ingress: true
   pvc_vault: true
   pvc_backup: false
+  pvc_feed: true
 
 endpoints:
   cluster_domain_suffix: cluster.local
