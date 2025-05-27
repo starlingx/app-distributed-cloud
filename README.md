@@ -22,7 +22,7 @@ sudo sm-unmanage service dcmanager-state
 sudo sm-unmanage service dcorch-engine
 sudo sm-unmanage service dcorch-engine-worker
 sudo sm-unmanage service dcorch-sysinv-api-proxy
-sudo sm-unmanage service dcorch-patch-api-proxy
+sudo sm-unmanage service dcorch-usm-api-proxy
 sudo sm-unmanage service dcorch-identity-api-proxy
 
 sudo sm-unmanage service dcdbsync-api
