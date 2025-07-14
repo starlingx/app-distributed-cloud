@@ -1,0 +1,67 @@
+BUILDER=loci
+LABEL=stx-distributed-cloud
+PROJECT=infra
+PROJECT_REPO=nil
+DIST_REPOS="OS"
+DIST_PACKAGES="
+        curl \
+        dnsutils \
+        fm-common \
+        iputils-ping \
+        openssl \
+        ostree \
+        ostree-boot \
+        ostree-upgrade-mgr \
+        playbookconfig \
+        procps \
+        python3-apt-ostree \
+        python3-gi \
+        python3-keyrings.alt \
+        software \
+        software-client \
+        vim
+        "
+PIP_PACKAGES="
+        cgcs-patch \
+        cgtsclient \
+        distributedcloud \
+        eventlet \
+        fmclient \
+        fm-api \
+        future \
+        httplib2 \
+        keyring \
+        keystonemiddleware \
+        kubernetes \
+        lxml \
+        nfv_client \
+        oslo.concurrency \
+        oslo.config \
+        oslo.db \
+        oslo.log \
+        oslo.messaging \
+        oslo.middleware \
+        oslo.policy \
+        oslo.service \
+        oslo.versionedobjects \
+        pecan \
+        prettytable \
+        psutil \
+        psycopg2 \
+        pycrypto \
+        pyopenssl \
+        python-barbicanclient \
+        retrying \
+        SQLAlchemy \
+        tsconfig
+        "
+# FIXME: override python modules enforced by https://github.com/openstack/requirements/upper-constraints.txt
+CUSTOMIZATION="\
+    mkdir -p /var/log/dcmanager/ansible && \
+    pip3 uninstall -y sqlalchemy && pip install 'sqlalchemy<1.4' && \
+    pip3 uninstall -y oslo.context && pip install 'oslo.context<4.0' && \
+    pip3 uninstall -y oslo.db && pip install 'oslo.db<9.0' && \
+    pip3 uninstall -y keystoneauth1 && \
+    pip3 uninstall -y keyring && \
+    pip3 uninstall -y python-keystoneclient \
+"

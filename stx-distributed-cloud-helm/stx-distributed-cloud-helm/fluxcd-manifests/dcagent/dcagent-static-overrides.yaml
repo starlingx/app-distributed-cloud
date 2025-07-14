@@ -1,0 +1,21 @@
+#
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+pod:
+  image_pull_secrets:
+    default:
+      - name: default-registry-key
+  tolerations:
+    dcagent:
+      enabled: true
+
+endpoints:
+  identity:
+    auth:
+      admin:
+        username: admin
+      dcmanager:
+        username: dcagent
