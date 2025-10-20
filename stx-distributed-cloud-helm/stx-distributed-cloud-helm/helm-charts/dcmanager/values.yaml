@@ -69,22 +69,10 @@ ingress:
 volume:
   vault:
     enabled: true
-    accessModes:
-      - ReadWriteMany
-    class_name: cephfs
-    size: 15Gi
   backup:
     enabled: false
-    accessModes:
-      - ReadWriteMany
-    class_name: cephfs
-    size: 10Gi
   feed:
     enabled: true
-    accessModes:
-      - ReadWriteMany
-    class_name: nfs
-    size: 10Gi
 
 conf:
   dcmanager:

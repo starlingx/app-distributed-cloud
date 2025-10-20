@@ -1,4 +1,14 @@
-namespace: distributed-cloud
+storage:
+  backend: cephfs          # cephfs | seaweedfs
+  seaweedfs:
+    collection: default
+    replication: "000"
+    vault:
+      storageClassName: seaweedfs-vault
+      basePath: /opt/dc-vault
+    backup:
+      storageClassName: seaweedfs-backup
+      basePath: /opt/dc-vault/backups
 
 nginx:
   name: dc-vault-nginx
@@ -55,15 +65,25 @@ volume:
     name: dc-backup-dir
     claimName: dc-backup-pvc
     path: /opt/dc-vault/backups
+
   platform:
     name: platform-volume
     enabled: true
     accessModes:
       - ReadWriteMany
+    size: 15Gi
     claimName: platform-pvc
     path: /opt/platform
-    size: 15Gi
+    useStatic: true
     volumeName: platform-pv
+    storageClassName: manual
+    csi:
+      enabled: false
+      storageClassName: platform-seaweedfs
+      collection: default
+      replication: "000"
+      path: /opt/platform
+
   feed:
     name: feed-volume
     enabled: true
@@ -72,4 +92,12 @@ volume:
     claimName: feed-pvc
     path: /var/www/pages/feed/
     size: 10Gi
+    useStatic: true
     volumeName: feed-pv
+    storageClassName: nfs
+    csi:
+      enabled: false
+      storageClassName: feed-seaweedfs
+      collection: default
+      replication: "000"
+      path: /var/www/pages/feed

@@ -1,10 +1,10 @@
-{{- if .Values.volume.vault.enabled }}
+{{- if and (eq .Values.storage.backend "cephfs") .Values.volume.vault.enabled }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ .Values.volume.vault.claimName }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   accessModes: {{ .Values.volume.vault.accessModes | toYaml | nindent 2 }}
   resources:
@@ -13,13 +13,13 @@ spec:
   storageClassName: {{ .Values.volume.vault.class_name }}
 {{- end }}
 
-{{- if .Values.volume.backup.enabled }}
+{{- if and (eq .Values.storage.backend "cephfs") .Values.volume.backup.enabled }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ .Values.volume.backup.claimName }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   accessModes: {{ .Values.volume.backup.accessModes | toYaml | nindent 2 }}
   resources:
@@ -28,7 +28,50 @@ spec:
   storageClassName: {{ .Values.volume.backup.class_name }}
 {{- end }}
 
-{{- if .Values.volume.platform.enabled }}
+{{- if and (eq .Values.storage.backend "seaweedfs") .Values.volume.vault.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.volume.vault.claimName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: {{ .Values.volume.vault.accessModes | toYaml | nindent 2 }}
+  resources:
+    requests:
+      storage: {{ .Values.volume.vault.size }}
+  storageClassName: "{{ .Values.storage.seaweedfs.vault.storageClassName }}"
+{{- end }}
+
+{{- if and (eq .Values.storage.backend "seaweedfs") .Values.volume.backup.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.volume.backup.claimName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: {{ .Values.volume.backup.accessModes | toYaml | nindent 2 }}
+  resources:
+    requests:
+      storage: {{ .Values.volume.backup.size }}
+  storageClassName: "{{ .Values.storage.seaweedfs.backup.storageClassName }}"
+{{- end }}
+
+{{- if and .Values.volume.platform.enabled .Values.volume.platform.csi.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.volume.platform.claimName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: {{ .Values.volume.platform.accessModes | toYaml | nindent 2 }}
+  resources:
+    requests:
+      storage: {{ .Values.volume.platform.size }}
+  storageClassName: "{{ .Values.volume.platform.csi.storageClassName }}"
+{{- else if and .Values.volume.platform.enabled .Values.volume.platform.useStatic }}
 ---
 apiVersion: v1
 kind: PersistentVolume
@@ -43,13 +86,13 @@ spec:
     path: {{ .Values.volume.platform.path }}
     type: DirectoryOrCreate
   persistentVolumeReclaimPolicy: Retain
-  storageClassName: manual
+  storageClassName: {{ .Values.volume.platform.storageClassName }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ .Values.volume.platform.claimName }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   accessModes:
     - {{ .Values.volume.platform.accessModes | join ", " }}
@@ -57,10 +100,23 @@ spec:
     requests:
       storage: {{ .Values.volume.platform.size }}
   volumeName: {{ .Values.volume.platform.volumeName }}
-  storageClassName: manual
+  storageClassName: {{ .Values.volume.platform.storageClassName }}
 {{- end }}
 
-{{- if .Values.volume.feed.enabled }}
+{{- if and .Values.volume.feed.enabled .Values.volume.feed.csi.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.volume.feed.claimName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: {{ .Values.volume.feed.accessModes | toYaml | nindent 2 }}
+  resources:
+    requests:
+      storage: {{ .Values.volume.feed.size }}
+  storageClassName: {{ .Values.volume.feed.csi.storageClassName }}
+{{- else if and .Values.volume.feed.enabled .Values.volume.feed.useStatic }}
 ---
 apiVersion: v1
 kind: PersistentVolume
@@ -75,13 +131,13 @@ spec:
     path: {{ .Values.volume.feed.path }}
     type: DirectoryOrCreate
   persistentVolumeReclaimPolicy: Retain
-  storageClassName: nfs
+  storageClassName: {{ .Values.volume.feed.storageClassName }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ .Values.volume.feed.claimName }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   accessModes:
     - {{ .Values.volume.feed.accessModes | join ", " }}
@@ -89,5 +145,5 @@ spec:
     requests:
       storage: {{ .Values.volume.feed.size }}
   volumeName: {{ .Values.volume.feed.volumeName }}
-  storageClassName: nfs
+  storageClassName: {{ .Values.volume.feed.storageClassName }}
 {{- end }}
