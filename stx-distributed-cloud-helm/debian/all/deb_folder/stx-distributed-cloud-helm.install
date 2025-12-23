@@ -1,1 +1,2 @@
-usr/local/share/applications/helm/*
+# TODO(ecandotti): Uncomment when the app is intended to be part of the build
+# usr/local/share/applications/helm/*

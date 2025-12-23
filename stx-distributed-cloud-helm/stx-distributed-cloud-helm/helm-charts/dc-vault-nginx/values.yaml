@@ -1,3 +1,6 @@
+imagePullSecretName: default-registry-key
+serviceAccountName: distributed-cloud
+
 storage:
   backend: cephfs          # cephfs | seaweedfs
   seaweedfs:
@@ -13,7 +16,7 @@ storage:
 nginx:
   name: dc-vault-nginx
   replicas: 1
-  image: nginx:stable-alpine
+  image: nginx:1.27-alpine
   port: 8125
   storageMountPath: /var/www/dc-vault
   configMapName: dc-vault-nginx-config

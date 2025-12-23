@@ -13,6 +13,7 @@ spec:
       labels:
         app: {{ .Values.nginx.name }}
     spec:
+      serviceAccountName: {{ .Values.serviceAccountName }}
       nodeSelector:
         {{ .Values.nginx.node_selector_key }}: {{ .Values.nginx.node_selector_value }}
       containers:

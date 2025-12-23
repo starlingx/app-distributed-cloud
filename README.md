@@ -5,6 +5,60 @@ app-distributed-cloud prototype.
 
 > **Note:** All dcmanager operations are not fully tested or operational.
 
+>This app is not part of the build, since its installation in
+/usr/local/share/applications/helm is commented out. Uncomment the relevant lines in
+stx-distributed-cloud-helm/debian/all/deb_folder/rules and
+stx-distributed-cloud-helm/debian/all/deb_folder/stx-distributed-cloud-helm.install to
+install the tarball in the applications directory.
+
+## Distributed Cloud Application Deployment (development)
+### Build Docker image
+
+```bash
+# Reference: https://docs.starlingx.io/developer_resources/build_docker_image.html#image-directives-files
+
+# build PY3 tarball
+cd $MY_REPO/build-tools/build-wheels
+./build-wheel-tarball.sh --keep-image --cache
+
+# build the container
+docker pull starlingx/stx-debian:master-stable-latest
+
+cd $MY_REPO/build-tools/build-docker-images
+
+./build-stx-images.sh \
+  --base starlingx/stx-debian:master-stable-latest \
+  --no-pull-base \
+  --wheels $MY_WORKSPACE/std/build-wheels-debian-stable/stx-debian-stable-wheels.tar \
+  --only stx-distributed-cloud \
+  --cache
+
+# Publish the image to some docker registry, or export it to a tarball. Example:
+DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+docker image tag <UUID> ${DOCKER_IMAGE}
+docker save -o dc-image.tar ${DOCKER_IMAGE}
+
+On the target controller:
+
+DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+sudo docker login registry.local:9001
+
+sudo docker load -i dc-image.tar
+sudo docker image push ${DOCKER_IMAGE}
+
+# Pull nginx image and push to local registry
+
+sudo docker pull nginx:1.27-alpine
+sudo docker tag 6769dc3a703c registry.local:9001/docker.io/nginx:1.27-alpine
+sudo docker push registry.local:9001/docker.io/nginx:1.27-alpine
+
+```
+
+```bash
+# Upload the prototype
+system application-upload /usr/local/share/applications/helm/distributed-cloud-*-0.tgz
+```
+
 ## Disable Service Management
 
 Disable the dcmanager services on the platform
@@ -65,24 +119,6 @@ sudo cp /etc/ssl/certs/ca-certificates.crt /home/sysadmin
 sudo chown sysadmin:sys_protected /home/sysadmin/ca-certificates.crt
 kubectl -n distributed-cloud create secret generic root-ca   --from-file=ca.crt=/home/sysadmin/ca-certificates.crt
 
-
-```
-
-## Distributed Cloud Application Deployment (development)
-
-```bash
-# Configure Docker Image
-# Create or download the docker image used for the dcmanager pods
-DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
-
-sudo docker login registry.local:9001
-
-sudo docker image pull <POD_IMAGE>
-sudo docker image tag <POD_IMAGE> ${DOCKER_IMAGE}
-sudo docker image push ${DOCKER_IMAGE}
-
-# Upload the prototype
-system application-upload /usr/local/share/applications/helm/distributed-cloud-25.09-0.tgz
 ```
 
 ```bash
@@ -96,6 +132,8 @@ DCORCH_KS_PASSWORD=$(keyring get dcorch services)
 DCDBSYNC_KS_PASSWORD=$(keyring get dcdbsync services)
 KEYSTONE_DB_PASSWORD=$(keyring get keystone database)
 DCAGENT_KS_PASSWORD=$(keyring get dcagent services)
+DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+
 
 # Create dcmanager and dcorch overrides
 cat<<EOF>dcmanager.yaml

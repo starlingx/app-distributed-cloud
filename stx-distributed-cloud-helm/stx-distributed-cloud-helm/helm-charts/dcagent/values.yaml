@@ -320,6 +320,6 @@ ca_certificates:
 
 nginx_proxy:
   port: 8325
-  image: nginx:stable-alpine
+  image: nginx:1.27-alpine
   node_selector_key: starlingx.io/subcloud
   node_selector_value: enabled
