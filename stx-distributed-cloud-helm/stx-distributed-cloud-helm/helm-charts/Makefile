@@ -1,7 +1,5 @@
 #
-# Copyright 2017 The Openstack-Helm Authors.
-#
-# Copyright (c) 2024 Wind River Systems, Inc.
+# Copyright (c) 2025 Wind River Systems, Inc.
 #
 # SPDX-License-Identifier: Apache-2.0
 #

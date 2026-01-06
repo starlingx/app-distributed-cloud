@@ -1,5 +1,7 @@
 {{/*
 #
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
 # SPDX-License-Identifier: Apache-2.0
 #
 */}}
@@ -42,6 +44,10 @@ spec:
       containers:
         - name: dcmanager
 {{ tuple $envAll $envAll.Values.pod.resources.manager | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+          # NOTE(nicodemos): The state container is privileged to allow it to run
+          # /bin/mount command
+          securityContext:
+            privileged: true
           env:
             - name: REQUESTS_CA_BUNDLE
               value: /etc/ssl/certs/ca-certificates.crt
@@ -76,25 +82,36 @@ spec:
             - name: registry-cert-volume
               mountPath: /etc/docker/certs.d/registry.local:9001/registry-cert.crt
               readOnly: true
+            - name: gen-bootloader-iso
+              mountPath: /usr/local/bin/gen-bootloader-iso.sh
+              readOnly: true
             - name: kube-config
               mountPath: /etc/kubernetes/admin.conf
               readOnly: true
+            - name: upgrades
+              mountPath: /opt/upgrades
+            - name: software-dir
+              mountPath: /opt/software
             - name: dc-vault-dir
               mountPath: {{ .Values.conf.dcmanager.vault.base_path }}
             - name: dc-backup-dir
               mountPath: {{ .Values.conf.dcmanager.backup.base_path }}
-{{- if .Values.ca_certificates.root_ca }}
+            - name: dc-deploy-dir
+              mountPath: {{ .Values.conf.dcmanager.deploy.base_path }}/{{ .Values.conf.dcmanager.deploy.version }}
+            - name: feed-dir
+              mountPath: {{ .Values.conf.dcmanager.feed.base_path }}
+            {{- if .Values.ca_certificates.root_ca }}
             - name: root-ca
               mountPath: /usr/local/share/ca-certificates/root-ca.crt
               subPath: ca.crt
               readOnly: true
-{{- end }}
-{{ if $mounts_dcmanager_manager.volumeMounts }}{{ toYaml $mounts_dcmanager_manager.volumeMounts | indent 12 }}{{ end }}
+            {{- end }}
+          {{ if $mounts_dcmanager_manager.volumeMounts }}{{ toYaml $mounts_dcmanager_manager.volumeMounts | indent 12 }}{{ end }}
           command:
             - /tmp/dcmanager-manager.sh
           image: "{{ .Values.images.tags.dcmanager }}"
           imagePullPolicy: {{ .Values.images.pullPolicy }}
-{{ tuple $envAll "dcmanager" | include "helm-toolkit.snippets.kubernetes_image_pull_secrets" | indent 6 }}
+      {{ tuple $envAll "dcmanager" | include "helm-toolkit.snippets.kubernetes_image_pull_secrets" | indent 6 }}
       nodeSelector:
         {{ .Values.labels.dcmanager.node_selector_key }}: {{ .Values.labels.dcmanager.node_selector_value }}
 {{ if $envAll.Values.pod.tolerations.dcmanager.enabled }}
@@ -132,12 +149,24 @@ spec:
           hostPath:
             path: /etc/docker/certs.d/registry.local:9001/registry-cert.crt
             type: File
-{{- if .Values.ca_certificates.root_ca }}
+        - name: gen-bootloader-iso
+          hostPath:
+            path: /usr/local/bin/gen-bootloader-iso.sh
+            type: File
+        - name: upgrades
+          hostPath:
+            path: /opt/upgrades
+            type: DirectoryOrCreate
+        - name: software-dir
+          hostPath:
+            path: /opt/software
+            type: DirectoryOrCreate
+        {{- if .Values.ca_certificates.root_ca }}
         - name: root-ca
           secret:
             secretName: {{ .Values.ca_certificates.root_ca }}
             defaultMode: 0644
-{{- end }}
+        {{- end }}
         {{- if and .Values.volume.vault.enabled  .Values.manifests.pvc_vault }}
         - name: dc-vault-dir
           persistentVolumeClaim:
@@ -158,5 +187,18 @@ spec:
             path: {{ .Values.conf.dcmanager.backup.base_path }}
             type: DirectoryOrCreate
         {{- end }}
+        {{- if and .Values.volume.feed.enabled  .Values.manifests.pvc_feed }}
+        - name: feed-dir
+          persistentVolumeClaim:
+            claimName: feed-pvc
+        {{- else }}
+        - name: dc-feed-dir
+          hostPath:
+            path: {{ .Values.conf.dcmanager.feed.base_path }}
+            type: DirectoryOrCreate
+        {{- end }}
+        - name: dc-deploy-dir
+          hostPath:
+            path: /opt/dc-vault/deploy/{{ .Values.conf.dcmanager.deploy.version }}
 {{ if $mounts_dcmanager_manager.volumes }}{{ toYaml $mounts_dcmanager_manager.volumes | indent 8 }}{{ end }}
 {{- end }}

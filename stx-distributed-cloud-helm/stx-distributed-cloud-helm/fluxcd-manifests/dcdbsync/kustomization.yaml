@@ -1,0 +1,18 @@
+#
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+namespace: distributed-cloud
+resources:
+  - helmrelease.yaml
+secretGenerator:
+  - name: dcdbsync-static-overrides
+    files:
+      - dcdbsync-static-overrides.yaml
+  - name: dcdbsync-system-overrides
+    files:
+      - dcdbsync-system-overrides.yaml
+generatorOptions:
+  disableNameSuffixHash: true

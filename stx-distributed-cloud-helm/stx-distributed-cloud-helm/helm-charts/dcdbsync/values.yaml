@@ -1,0 +1,336 @@
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Default values for dcorch.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+nameOverride: ""
+fullnameOverride: ""
+
+images:
+  tags:
+    dcdbsync: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+    ks_user: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+    ks_service: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+    ks_endpoints: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+    dep_check: quay.io/stackanetes/kubernetes-entrypoint:v0.3.1
+  pullPolicy: IfNotPresent
+  local_registry:
+    active: false
+
+labels:
+  job:
+    node_selector_key: node-role.kubernetes.io/control-plane
+    node_selector_value: ""
+  dcdbsync:
+    node_affinity_keys:
+      - starlingx.io/subcloud
+      - starlingx.io/distributed-cloud
+    node_affinity_values:
+      - enabled
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Automatically mount a ServiceAccount's API credentials?
+  automount: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+
+securityContext: {}
+
+network:
+  dcdbsync_api:
+    port: 8219
+    node_port:
+      enabled: true
+      port: 30219
+    external_policy_local: false
+
+volume: []
+
+conf:
+  dcdbsync:
+    DEFAULT:
+      debug: False
+      use_syslog: True
+      syslog_log_facility: local4
+      verbose: False
+      bind_port: 8219
+      auth_strategy: keystone
+    database:
+      connection_recycle_time: 3600
+      max_overflow: 10
+      max_pool_size: 5
+      idle_timeout: 3600
+    keystone_authtoken:
+      auth_uri: http://controller.internal:5000
+      region_name: RegionOne
+      include_service_catalog: false
+      auth_type: password
+      interface: internal
+      auth_url: http://controller.internal:5000
+      project_name: services
+      username: dcdbsync
+      user_domain_name: Default
+      project_domain_name: Default
+    cache:
+      auth_uri: http://controller.internal:5000/v3
+    endpoint_cache:
+      auth_uri: http://controller.internal:5000/v3
+      auth_plugin: password
+      http_connect_timeout: 15
+      region_name: RegionOne
+      project_name: services
+      user_domain_name: Default
+      project_domain_name: Default
+
+  logging:
+    loggers:
+      keys:
+        - root
+        - dcdbsync
+    handlers:
+      keys:
+        - stdout
+        - stderr
+        - "null"
+    formatters:
+      keys:
+        - context
+        - default
+    logger_root:
+      level: WARNING
+      handlers: 'null'
+    logger_dcdbsync:
+      level: INFO
+      handlers:
+        - stdout
+      qualname: dcdbsync
+    logger_eventletwsgi:
+      level: INFO
+      handlers:
+        - stdout
+        - stderr
+      qualname: eventlet.wsgi.server
+    logger_keystoneauth:
+      level: ERROR
+      handlers: stderr
+      qualname: keystoneauth
+    logger_sqlalchemy:
+      level: WARNING
+      handlers: stderr
+      qualname: sqlalchemy
+    handler_null:
+      class: logging.NullHandler
+      formatter: default
+      args: ()
+    handler_stdout:
+      class: StreamHandler
+      args: (sys.stdout,)
+      formatter: context
+    handler_stderr:
+      class: StreamHandler
+      args: (sys.stderr,)
+      formatter: context
+    formatter_context:
+      class: oslo_log.formatters.ContextFormatter
+    formatter_default:
+      format: "%(message)s"
+
+dependencies:
+  static:
+    api:
+      jobs:
+        - dcdbsync-ks-endpoints
+    ks_endpoints:
+      jobs:
+        - dcdbsync-ks-user
+        - dcdbsync-ks-service
+    nginx_proxy:
+      jobs:
+        - dcdbsync-ks-endpoints
+
+manifests:
+  certificates: false
+  configmap_bin: true
+  job_ks_endpoints_dcdbsync: true
+  dcdbsync_api_deployment: true
+  ingress: true
+  job_ks_user: true
+  job_ks_service: true
+  job_ks_endpoints: true
+  secret_etc: true
+  secret_db: true
+  secret_ingress_tls: false
+  secret_keystone: true
+  service_ingress: true
+  service_dcdbsync: true
+
+endpoints:
+  cluster_domain_suffix: cluster.local
+  dcorch_dbsync:
+    name: dcdbsync
+    hosts:
+      default: dcdbsync-api
+      internal: dcdbsync-api
+    host_fqdn_override:
+      default: null
+    path:
+      default: /v1.0
+    scheme:
+      default: 'http'
+    port:
+      api:
+        default: 8219
+
+  sql_alchemy:
+    auth:
+      keystone:
+        username: admin-keystone
+        password: password
+    hosts:
+      default: postgresql
+    host_fqdn_override:
+      default: controller.internal
+    port:
+      postgresql:
+        default: 5432
+    path: /keystone
+    scheme: postgresql+psycopg2
+
+  identity:
+    name: keystone
+    auth:
+      admin:
+        username: admin
+        password: password
+        region_name: RegionOne
+        project_name: admin
+        user_domain_name: Default
+        project_domain_name: Default
+      dcdbsync:
+        role: admin
+        auth_url: http://controller.internal:5000/v3
+        username: dcdbsync
+        password: password
+        region_name: RegionOne
+        project_name: services
+        user_domain_name: Default
+        project_domain_name: Default
+        interface: internal
+    hosts:
+      default: keystone-api
+      public: keystone
+    host_fqdn_override:
+      default: controller.internal
+    path:
+      default: /v3
+    scheme:
+      default: http
+    port:
+      api:
+        default: 80
+        internal: 5000
+
+pod:
+  probes:
+    api:
+      default:
+        liveness:
+          enabled: True
+          params:
+            initialDelaySeconds: 120
+            periodSeconds: 90
+            timeoutSeconds: 70
+  user:
+    api:
+      uid: 0
+  affinity:
+    anti:
+      type:
+        default: preferredDuringSchedulingIgnoredDuringExecution
+      topologyKey:
+        default: kubernetes.io/hostname
+  annotations: {}
+  tolerations:
+    dcdbsync:
+      enabled: false
+      tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+  mounts:
+    api:
+      init_container: null
+      dcdbsync:
+    nginx_proxy:
+      init_container: []
+  autoscaling:
+    enabled: false
+  replicas:
+    dcdbsync_api: 1
+  lifecycle:
+    upgrades:
+      deployments:
+        revision_history: 3
+        pod_replacement_strategy: RollingUpdate
+        rolling_update:
+          max_unavailable: 1
+          max_surge: 3
+      daemonsets:
+        pod_replacement_strategy: RollingUpdate
+        compute:
+          enabled: true
+          min_ready_seconds: 0
+          max_unavailable: 1
+    disruption_budget:
+        dcorch:
+        min_available: 0
+    termination_grace_period:
+        dcorch:
+        timeout: 30
+  resources:
+    enabled: false
+    dcdbsync_api: []
+    jobs:
+      ks_endpoints: []
+
+secrets:
+  identity:
+    admin: dcdbsync-keystone-admin
+    dcdbsync: dcdbsync-keystone-user
+  oslo_db:
+    admin: dcorch-db-admin
+    dcorch: dcorch-db-user
+    dcmanager: dcmanager-keystone-user
+  oslo_messaging:
+    admin: dcorch-rabbitmq-admin
+    dcorch: dcorch-rabbitmq-user
+  tls:
+    dcdbsync:
+      api:
+        public: dcdbsync-api-tls-public
+        internal: dcdbsync-api-tls-internal
+
+ca_certificates:
+  root_ca: root-ca
+
+nginx_proxy:
+  port: 8219
+  image: nginx:1.27-alpine
+  node_selector_key: starlingx.io/subcloud
+  node_selector_value: enabled

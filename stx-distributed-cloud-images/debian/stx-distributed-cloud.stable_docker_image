@@ -4,37 +4,37 @@ PROJECT=infra
 PROJECT_REPO=nil
 DIST_REPOS="OS"
 DIST_PACKAGES="
-        vim \
-        procps \
-        iputils-ping \
-        dnsutils \
         curl \
+        dnsutils \
+        fm-common \
+        iputils-ping \
         openssl \
+        ostree \
+        ostree-boot \
+        ostree-upgrade-mgr \
+        playbookconfig \
+        procps \
+        python3-apt-ostree \
+        python3-gi \
+        python3-keyrings.alt \
         software \
         software-client \
-        fm-common \
-        python3-gi \
-        playbookconfig \
-        python3-keyrings.alt \
+        vim
         "
 PIP_PACKAGES="
-        distributedcloud \
-        tsconfig \
         cgcs-patch \
         cgtsclient \
-        nfv_client \
+        distributedcloud \
+        eventlet \
         fmclient \
         fm-api \
-        eventlet \
-        pecan \
-        prettytable \
-        psutil \
-        lxml \
         future \
-        retrying \
-        SQLAlchemy \
-        pycrypto \
-        psycopg2 \
+        httplib2 \
+        keyring \
+        keystonemiddleware \
+        kubernetes \
+        lxml \
+        nfv_client \
         oslo.concurrency \
         oslo.config \
         oslo.db \
@@ -44,11 +44,16 @@ PIP_PACKAGES="
         oslo.policy \
         oslo.service \
         oslo.versionedobjects \
-        keystonemiddleware \
-        keyring \
-        kubernetes \
-        httplib2 pyopenssl \
+        pecan \
+        prettytable \
+        psutil \
+        psycopg2 \
+        pycrypto \
+        pyopenssl \
         python-barbicanclient \
+        retrying \
+        SQLAlchemy \
+        tsconfig
         "
 # FIXME: override python modules enforced by https://github.com/openstack/requirements/upper-constraints.txt
 CUSTOMIZATION="\

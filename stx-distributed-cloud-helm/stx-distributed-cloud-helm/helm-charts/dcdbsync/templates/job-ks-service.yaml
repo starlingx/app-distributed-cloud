@@ -1,0 +1,93 @@
+{{/*
+#
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+*/}}
+
+{{- if .Values.manifests.job_ks_service }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dcdbsync-ks-service
+  labels:
+{{ tuple . "dcdbsync" "ks-service" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 4 }}
+spec:
+  backoffLimit: 1000
+  template:
+    metadata:
+      labels:
+{{ tuple . "dcdbsync" "ks-service" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 8 }}
+      annotations:
+{{ tuple . | include "helm-toolkit.snippets.release_uuid" | indent 8 }}
+    spec:
+      serviceAccountName: dcdbsync-ks-service
+      restartPolicy: OnFailure
+{{ tuple . "ks_service" | include "helm-toolkit.snippets.kubernetes_image_pull_secrets" | indent 6 }}
+      nodeSelector:
+        {{ .Values.labels.job.node_selector_key }}: {{ .Values.labels.job.node_selector_value }}
+{{- if and .Values.labels.dcdbsync.node_affinity_keys .Values.labels.dcdbsync.node_affinity_values }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+{{- range $key := .Values.labels.dcdbsync.node_affinity_keys }}
+              - matchExpressions:
+                  - key: {{ $key }}
+                    operator: In
+                    values:
+{{ toYaml $.Values.labels.dcdbsync.node_affinity_values | indent 22 }}
+{{- end }}
+{{- end }}
+{{- if .Values.pod.tolerations.dcdbsync.enabled }}
+{{ tuple . "dcdbsync" | include "helm-toolkit.snippets.kubernetes_tolerations" | indent 6 }}
+{{- end }}
+      initContainers:
+{{ tuple . "ks_service" list | include "helm-toolkit.snippets.kubernetes_entrypoint_init_container" | indent 8 }}
+      containers:
+        - name: dcorch-dbsync-ks-service-registration
+          image: {{ .Values.images.tags.ks_service }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+{{ tuple . .Values.pod.resources.jobs.ks_service | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+          command:
+            - /bin/bash
+            - -c
+            - /tmp/ks-service.sh
+          volumeMounts:
+            - name: pod-tmp
+              mountPath: /tmp
+            - name: ks-service-sh
+              mountPath: /tmp/ks-service.sh
+              subPath: ks-service.sh
+              readOnly: true
+{{- if .Values.manifests.certificates }}
+            - name: tls-certs
+              mountPath: /etc/ssl/certs/openstack-helm.crt
+              subPath: ca.crt
+              readOnly: true
+{{- end }}
+          env:
+            - name: OS_SERVICE_NAME
+              value: {{ include "helm-toolkit.endpoints.keystone_endpoint_name_lookup" (tuple "dcorch-dbsync" .) }}
+            - name: OS_SERVICE_TYPE
+              value: "dcorch-dbsync"
+{{- $useCA := ternary true false .Values.manifests.certificates }}
+{{- with $env := dict "ksUserSecret" .Values.secrets.identity.admin "useCA" $useCA }}
+{{- include "helm-toolkit.snippets.keystone_openrc_env_vars" $env | indent 12 }}
+{{- end }}
+      volumes:
+        - name: pod-tmp
+          emptyDir: {}
+        - name: ks-service-sh
+          configMap:
+            name: dcdbsync-bin
+            defaultMode: 0555
+{{- if .Values.manifests.certificates }}
+        - name: tls-certs
+          secret:
+            secretName: {{ .Values.secrets.tls.dcdbsync.api.public }}
+            defaultMode: 0444
+{{- end }}
+{{- end }}

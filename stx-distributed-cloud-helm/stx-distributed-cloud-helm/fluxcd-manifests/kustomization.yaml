@@ -11,4 +11,6 @@ resources:
   - base
   - dcmanager
   - dcorch
+  - dcdbsync
   - dc-vault-nginx
+  - dcagent

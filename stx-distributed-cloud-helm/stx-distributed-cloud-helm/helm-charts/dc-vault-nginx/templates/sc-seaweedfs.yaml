@@ -1,0 +1,27 @@
+{{- if eq .Values.storage.backend "seaweedfs" }}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ .Values.storage.seaweedfs.vault.storageClassName }}
+provisioner: seaweedfs-csi-driver
+parameters:
+  collection: {{ .Values.storage.seaweedfs.collection | quote }}
+  replication: {{ .Values.storage.seaweedfs.replication | quote }}
+  path: {{ .Values.storage.seaweedfs.vault.basePath | quote }}
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ .Values.storage.seaweedfs.backup.storageClassName }}
+provisioner: seaweedfs-csi-driver
+parameters:
+  collection: {{ .Values.storage.seaweedfs.collection | quote }}
+  replication: {{ .Values.storage.seaweedfs.replication | quote }}
+  path: {{ .Values.storage.seaweedfs.backup.basePath | quote }}
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+{{- end }}

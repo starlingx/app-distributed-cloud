@@ -5,6 +5,60 @@ app-distributed-cloud prototype.
 
 > **Note:** All dcmanager operations are not fully tested or operational.
 
+>This app is not part of the build, since its installation in
+/usr/local/share/applications/helm is commented out. Uncomment the relevant lines in
+stx-distributed-cloud-helm/debian/all/deb_folder/rules and
+stx-distributed-cloud-helm/debian/all/deb_folder/stx-distributed-cloud-helm.install to
+install the tarball in the applications directory.
+
+## Distributed Cloud Application Deployment (development)
+### Build Docker image
+
+```bash
+# Reference: https://docs.starlingx.io/developer_resources/build_docker_image.html#image-directives-files
+
+# build PY3 tarball
+cd $MY_REPO/build-tools/build-wheels
+./build-wheel-tarball.sh --keep-image --cache
+
+# build the container
+docker pull starlingx/stx-debian:master-stable-latest
+
+cd $MY_REPO/build-tools/build-docker-images
+
+./build-stx-images.sh \
+  --base starlingx/stx-debian:master-stable-latest \
+  --no-pull-base \
+  --wheels $MY_WORKSPACE/std/build-wheels-debian-stable/stx-debian-stable-wheels.tar \
+  --only stx-distributed-cloud \
+  --cache
+
+# Publish the image to some docker registry, or export it to a tarball. Example:
+DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+docker image tag <UUID> ${DOCKER_IMAGE}
+docker save -o dc-image.tar ${DOCKER_IMAGE}
+
+On the target controller:
+
+DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+sudo docker login registry.local:9001
+
+sudo docker load -i dc-image.tar
+sudo docker image push ${DOCKER_IMAGE}
+
+# Pull nginx image and push to local registry
+
+sudo docker pull nginx:1.27-alpine
+sudo docker tag 6769dc3a703c registry.local:9001/docker.io/nginx:1.27-alpine
+sudo docker push registry.local:9001/docker.io/nginx:1.27-alpine
+
+```
+
+```bash
+# Upload the prototype
+system application-upload /usr/local/share/applications/helm/distributed-cloud-*-0.tgz
+```
+
 ## Disable Service Management
 
 Disable the dcmanager services on the platform
@@ -22,15 +76,16 @@ sudo sm-unmanage service dcmanager-state
 sudo sm-unmanage service dcorch-engine
 sudo sm-unmanage service dcorch-engine-worker
 sudo sm-unmanage service dcorch-sysinv-api-proxy
-sudo sm-unmanage service dcorch-patch-api-proxy
+sudo sm-unmanage service dcorch-usm-api-proxy
 sudo sm-unmanage service dcorch-identity-api-proxy
 
 sudo sm-unmanage service dcdbsync-api
-
+sudo sm-unmanage service dcagent-api
 
 sudo pkill -f ^".*/bin/dcmanager.*"
 sudo pkill -f ^".*/bin/dcorch.*"
 sudo pkill -f ^".*/bin/dcdbsync.*"
+sudo pkill -f ^".*/bin/dcagent.*"
 ```
 
 ## Platform Setup
@@ -50,28 +105,20 @@ system host-label-assign controller-1 starlingx.io/distributed-cloud=enabled
 
 kubectl create namespace distributed-cloud
 
-# Create system-local-ca secret
+# Create default-registry-key secret | if using registry.local:9001
 
-cp /etc/ssl/certs/dc-adminep-root-ca.pem /home/sysadmin/root-ca.pem
+kubectl create secret docker-registry default-registry-key \
+  --docker-server=registry.local:9001 \
+  --docker-username=admin \
+  --docker-password=${OS_PASSWORD} \
+  --namespace=distributed-cloud
 
-kubectl -n distributed-cloud create secret generic root-ca --from-file=ca.crt=/home/sysadmin/root-ca.pem
-```
+# Create ca-cert secret to allow SSL
 
-## Distributed Cloud Application Deployment (development)
+sudo cp /etc/ssl/certs/ca-certificates.crt /home/sysadmin
+sudo chown sysadmin:sys_protected /home/sysadmin/ca-certificates.crt
+kubectl -n distributed-cloud create secret generic root-ca   --from-file=ca.crt=/home/sysadmin/ca-certificates.crt
 
-```bash
-# Configure Docker Image
-# Create or download the docker image used for the dcmanager pods
-DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
-
-sudo docker login registry.local:9001
-
-sudo docker image pull <POD_IMAGE>
-sudo docker image tag <POD_IMAGE> ${DOCKER_IMAGE}
-sudo docker image push ${DOCKER_IMAGE}
-
-# Upload the prototype
-system application-upload /usr/local/share/applications/helm/distributed-cloud-25.09-0.tgz
 ```
 
 ```bash
@@ -82,6 +129,11 @@ DCMANAGER_DB_PASSWORD=$(keyring get dcmanager database)
 DCMANAGER_KS_PASSWORD=$(keyring get dcmanager services)
 DCORCH_DB_PASSWORD=$(keyring get dcorch database)
 DCORCH_KS_PASSWORD=$(keyring get dcorch services)
+DCDBSYNC_KS_PASSWORD=$(keyring get dcdbsync services)
+KEYSTONE_DB_PASSWORD=$(keyring get keystone database)
+DCAGENT_KS_PASSWORD=$(keyring get dcagent services)
+DOCKER_IMAGE=registry.local:9001/docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+
 
 # Create dcmanager and dcorch overrides
 cat<<EOF>dcmanager.yaml
@@ -136,6 +188,10 @@ conf:
     keystone_authtoken:
       auth_version: v3
       auth_type: password
+  ansible:
+    defaults:
+      remote_tmp: /tmp/.ansible-${USER}/tmp
+      log_path: ~/ansible.log
 dependencies:
   static:
     api:
@@ -191,7 +247,7 @@ endpoints:
       admin:
         username: admin
         password: ${ADMIN_KS_PASSWORD}
-        region_name: RegionOne
+        region_name: ${OS_REGION_NAME}
         project_name: admin
         user_domain_name: Default
         project_domain_name: Default
@@ -199,7 +255,7 @@ endpoints:
         role: admin
         username: dcmanager
         password: ${DCMANAGER_KS_PASSWORD}
-        region_name: RegionOne
+        region_name: ${OS_REGION_NAME}
         project_name: services
         user_domain_name: Default
         project_domain_name: Default
@@ -240,7 +296,6 @@ images:
     ks_user: ${DOCKER_IMAGE}
     ks_service: ${DOCKER_IMAGE}
     ks_endpoints: ${DOCKER_IMAGE}
-    dcorch_db_sync: ${DOCKER_IMAGE}
     db_init: ${DOCKER_IMAGE}
     db_drop: ${DOCKER_IMAGE}
   pullPolicy: Always
@@ -280,12 +335,10 @@ dependencies:
       jobs:
         - dcorch-ks-user
         - dcorch-ks-service
-        - dcorch-ks-endpoints
     ks_endpoints:
       jobs:
         - dcorch-ks-user
         - dcorch-ks-service
-
 endpoints:
   cluster_domain_suffix: cluster.local
   oslo_db:
@@ -333,7 +386,7 @@ endpoints:
       admin:
         username: admin
         password: ${ADMIN_KS_PASSWORD}
-        region_name: RegionOne
+        region_name: ${OS_REGION_NAME}
         project_name: admin
         user_domain_name: Default
         project_domain_name: Default
@@ -341,7 +394,7 @@ endpoints:
         role: admin
         username: dcorch
         password: ${DCORCH_KS_PASSWORD}
-        region_name: RegionOne
+        region_name: ${OS_REGION_NAME}
         project_name: services
         user_domain_name: Default
         project_domain_name: Default
@@ -374,17 +427,181 @@ endpoints:
         default: 8118
         public: 80
 EOF
+
+cat<<EOF>dcdbsync.yaml
+images:
+  tags:
+    dcdbsync: ${DOCKER_IMAGE}
+    ks_user: ${DOCKER_IMAGE}
+    ks_service: ${DOCKER_IMAGE}
+    ks_endpoints: ${DOCKER_IMAGE}
+conf:
+  dcdbsync:
+    keystone_authtoken:
+      region_name: ${OS_REGION_NAME}
+      password: ${DCDBSYNC_KS_PASSWORD}
+    endpoint_cache:
+      region_name: ${OS_REGION_NAME}
+      password: ${DCDBSYNC_KS_PASSWORD}
+endpoints:
+  cluster_domain_suffix: cluster.local
+  sql_alchemy:
+    auth:
+      keystone:
+        password: ${KEYSTONE_DB_PASSWORD}
+  identity:
+    name: keystone
+    auth:
+      admin:
+        username: admin
+        password: ${ADMIN_KS_PASSWORD}
+        region_name: ${OS_REGION_NAME}
+        project_name: admin
+        user_domain_name: Default
+        project_domain_name: Default
+      dcdbsync:
+        role: admin
+        username: dcdbsync
+        password: ${DCDBSYNC_KS_PASSWORD}
+        region_name: ${OS_REGION_NAME}
+        project_name: services
+        user_domain_name: Default
+        project_domain_name: Default
+    hosts:
+      default: keystone-api
+      public: keystone
+    host_fqdn_override:
+      default: controller.internal
+    path:
+      default: /v3
+    scheme:
+      default: http
+    port:
+      api:
+        default: 80
+        internal: 5000
+EOF
+
+
+cat<<EOF>dcagent.yaml
+images:
+  tags:
+    dcagent: ${DOCKER_IMAGE}
+    ks_user: ${DOCKER_IMAGE}
+    ks_service: ${DOCKER_IMAGE}
+    ks_endpoints: ${DOCKER_IMAGE}
+  pullPolicy: Always
+pod:
+  image_pull_secrets:
+    default:
+      - name: default-registry-key
+  tolerations:
+    dcagent:
+      enabled: true
+conf:
+  dcagent:
+    DEFAULT:
+      log_config_append: /etc/dcagent/logging.conf
+      auth_strategy: keystone
+      workers: 1
+    keystone_authtoken:
+      auth_uri: http://controller.internal:5000
+      auth_url: http://controller.internal:5000
+      auth_type: password
+      region_name: ${OS_REGION_NAME}
+      username: dcagent
+      password: ${DCAGENT_KS_PASSWORD}
+      project_name: services
+      user_domain_name: Default
+      project_domain_name: Default
+    endpoint_cache:
+      auth_uri: http://controller.internal:5000/v3
+      auth_plugin: password
+      region_name: ${OS_REGION_NAME}
+      username: dcagent
+      password: ${DCAGENT_KS_PASSWORD}
+      user_domain_name: Default
+      project_name: services
+      project_domain_name: Default
+      http_connect_timeout: 15
+dependencies:
+  static:
+    api:
+      jobs:
+        - dcagent-ks-user
+        - dcagent-ks-service
+        - dcagent-ks-endpoints
+    ks_endpoints:
+      jobs:
+        - dcagent-ks-user
+        - dcagent-ks-service
+endpoints:
+  cluster_domain_suffix: cluster.local
+  identity:
+    name: keystone
+    auth:
+      admin:
+        username: admin
+        password: ${ADMIN_KS_PASSWORD}
+        region_name: ${OS_REGION_NAME}
+        project_name: admin
+        user_domain_name: Default
+        project_domain_name: Default
+      dcagent:
+        role: admin
+        username: dcagent
+        password: ${DCAGENT_KS_PASSWORD}
+        region_name: ${OS_REGION_NAME}
+        project_name: services
+        user_domain_name: Default
+        project_domain_name: Default
+    hosts:
+      default: keystone-api
+      public: keystone
+    host_fqdn_override:
+      default: controller.internal
+    path:
+      default: /v3
+    scheme:
+      default: http
+    port:
+      api:
+        default: 80
+        internal: 5000
+  dcagent:
+    name: dcagent
+    hosts:
+      default: dcagent-api
+      public: dcagent
+    host_fqdn_override:
+      default: null
+    path:
+      default: /v1
+    scheme:
+      default: 'http'
+    port:
+      api:
+        default: 8325
+        public: 80
+
+EOF
+
 ```
 
 ```bash
 system helm-override-update distributed-cloud dcmanager distributed-cloud --values dcmanager.yaml
 system helm-override-update distributed-cloud dcorch distributed-cloud --values dcorch.yaml
+system helm-override-update distributed-cloud dcdbsync distributed-cloud --values dcdbsync.yaml
+system helm-override-update distributed-cloud dcagent distributed-cloud --values dcagent.yaml
 
 system helm-override-show distributed-cloud dcmanager distributed-cloud
 system helm-override-show distributed-cloud dcorch distributed-cloud
+system helm-override-show distributed-cloud dcdbsync distributed-cloud
+system helm-override-show distributed-cloud dcagent distributed-cloud
 ```
 
 ## Apply app-distributed-cloud
+
 
 ```bash
 system application-apply distributed-cloud

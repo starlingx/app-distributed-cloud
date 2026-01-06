@@ -1,5 +1,7 @@
 {{/*
 #
+# Copyright (c) 2025 Wind River Systems, Inc.
+#
 # SPDX-License-Identifier: Apache-2.0
 #
 */}}
@@ -42,9 +44,9 @@ spec:
       containers:
         - name: dcmanager
 {{ tuple $envAll $envAll.Values.pod.resources.orchestrator | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
-          envFrom:
-            - secretRef:
-                name: dcmanager-keystone-admin
+          env:
+            - name: REQUESTS_CA_BUNDLE
+              value: /etc/ssl/certs/ca-certificates.crt
           volumeMounts:
             - name: dcmanager-bin
               mountPath: /tmp/dcmanager-orchestrator.sh
@@ -58,6 +60,16 @@ spec:
               mountPath: /etc/dcmanager/logging.conf
               subPath: logging.conf
               readOnly: true
+            - name: dc-vault-dir
+              mountPath: {{ .Values.conf.dcmanager.vault.base_path }}
+            - name: dc-backup-dir
+              mountPath: {{ .Values.conf.dcmanager.backup.base_path }}
+            {{- if .Values.ca_certificates.root_ca }}
+            - name: root-ca
+              mountPath: /usr/local/share/ca-certificates/root-ca.crt
+              subPath: ca.crt
+              readOnly: true
+            {{- end }}
 {{ if $mounts_dcmanager_orchestrator.volumeMounts }}{{ toYaml $mounts_dcmanager_orchestrator.volumeMounts | indent 12 }}{{ end }}
           command:
             - /tmp/dcmanager-orchestrator.sh
@@ -80,5 +92,31 @@ spec:
           configMap:
             name: dcmanager-bin
             defaultMode: 0755
+        {{- if and .Values.volume.vault.enabled  .Values.manifests.pvc_vault }}
+        - name: dc-vault-dir
+          persistentVolumeClaim:
+            claimName: dc-vault-pvc
+        {{- else }}
+        - name: dc-vault-dir
+          hostPath:
+            path: {{ .Values.conf.dcmanager.vault.base_path }}
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if and .Values.volume.backup.enabled  .Values.manifests.pvc_backup }}
+        - name: dc-backup-dir
+          persistentVolumeClaim:
+            claimName: dc-backup-pvc
+        {{- else }}
+        - name: dc-backup-dir
+          hostPath:
+            path: {{ .Values.conf.dcmanager.backup.base_path }}
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if .Values.ca_certificates.root_ca }}
+        - name: root-ca
+          secret:
+            secretName: {{ .Values.ca_certificates.root_ca }}
+            defaultMode: 0644
+        {{- end }}
 {{ if $mounts_dcmanager_orchestrator.volumes }}{{ toYaml $mounts_dcmanager_orchestrator.volumes | indent 8 }}{{ end }}
 {{- end }}

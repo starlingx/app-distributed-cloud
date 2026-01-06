@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ .Values.nginx.name }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   replicas: {{ .Values.nginx.replicas }}
   selector:
@@ -13,6 +13,7 @@ spec:
       labels:
         app: {{ .Values.nginx.name }}
     spec:
+      serviceAccountName: {{ .Values.serviceAccountName }}
       nodeSelector:
         {{ .Values.nginx.node_selector_key }}: {{ .Values.nginx.node_selector_value }}
       containers:
@@ -27,6 +28,8 @@ spec:
               mountPath: {{ .Values.volume.backup.path }}
             - name: {{ .Values.volume.platform.name }}
               mountPath: {{ .Values.volume.platform.path }}
+            - name: {{ .Values.volume.feed.name }}
+              mountPath: {{ .Values.volume.feed.path }}
             - name: nginx-config
               mountPath: /etc/nginx/nginx.conf
               subPath: nginx.conf
@@ -55,6 +58,11 @@ spec:
         - name: {{ .Values.volume.platform.name }}
           persistentVolumeClaim:
             claimName: {{ .Values.volume.platform.claimName }}
+        {{- end }}
+        {{- if .Values.volume.feed.enabled }}
+        - name: {{ .Values.volume.feed.name }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.volume.feed.claimName }}
         {{- end }}
         - name: nginx-config
           configMap:
