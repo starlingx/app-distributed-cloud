@@ -22,7 +22,6 @@ DIST_PACKAGES="
         vim
         "
 PIP_PACKAGES="
-        cgcs-patch \
         cgtsclient \
         distributedcloud \
         eventlet \
