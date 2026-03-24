@@ -11,12 +11,12 @@ fullnameOverride: ""
 
 images:
   tags:
-    dcorch: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
-    ks_user: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
-    ks_service: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
-    ks_endpoints: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
-    db_init: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
-    db_drop: docker.io/starlingx/stx-distributed-cloud:master-debian-stable-latest
+    dcorch: @PLATFORM_REGISTRY@/stx-distributed-cloud:@IMAGE_PREFIX@-@OS@-@OS_CODENAME@-@OS_ARCH@-@BUILD_STREAM@-@IMAGE_SUFFIX@
+    ks_user: @PLATFORM_REGISTRY@/stx-distributed-cloud:@IMAGE_PREFIX@-@OS@-@OS_CODENAME@-@OS_ARCH@-@BUILD_STREAM@-@IMAGE_SUFFIX@
+    ks_service: @PLATFORM_REGISTRY@/stx-distributed-cloud:@IMAGE_PREFIX@-@OS@-@OS_CODENAME@-@OS_ARCH@-@BUILD_STREAM@-@IMAGE_SUFFIX@
+    ks_endpoints: @PLATFORM_REGISTRY@/stx-distributed-cloud:@IMAGE_PREFIX@-@OS@-@OS_CODENAME@-@OS_ARCH@-@BUILD_STREAM@-@IMAGE_SUFFIX@
+    db_init: @PLATFORM_REGISTRY@/stx-distributed-cloud:@IMAGE_PREFIX@-@OS@-@OS_CODENAME@-@OS_ARCH@-@BUILD_STREAM@-@IMAGE_SUFFIX@
+    db_drop: @PLATFORM_REGISTRY@/stx-distributed-cloud:@IMAGE_PREFIX@-@OS@-@OS_CODENAME@-@OS_ARCH@-@BUILD_STREAM@-@IMAGE_SUFFIX@
     rabbit_init: docker.io/rabbitmq:3.7-management
     dep_check: quay.io/stackanetes/kubernetes-entrypoint:v0.3.1
   pullPolicy: IfNotPresent
